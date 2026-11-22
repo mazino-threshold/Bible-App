@@ -1,3 +1,4 @@
+import { env } from '../../../config/env';
 import { sendEmail } from '../../../shared/email';
 import { HttpError } from '../../../shared/errors';
 import { logger } from '../../../shared/logger';
@@ -20,11 +21,18 @@ export async function sendLoginCode(user: UserRow): Promise<void> {
     throw new HttpError(429, 'Too many codes requested. Please try again in an hour');
   }
 
-  const code = generateLoginCode();
+  const isReviewAccount = env.REVIEW_LOGIN_EMAIL !== undefined && user.email === env.REVIEW_LOGIN_EMAIL;
+  const code = isReviewAccount ? env.REVIEW_LOGIN_CODE! : generateLoginCode();
 
   // Only the newest code works
   await retireLoginCodes(user.id);
   const codeId = await insertLoginCode(user.id, hashLoginCode(user.id, code), CODE_TTL_MINUTES);
+
+  if (isReviewAccount) {
+    // App-store reviewers can't read this inbox; they are given the fixed code instead
+    logger.info('Login code set for the app review account (no email sent)', { email: user.email, codeId });
+    return;
+  }
 
   try {
     await sendEmail({ to: user.email, ...loginCodeEmail(user.name, code, CODE_TTL_MINUTES) });

@@ -34,6 +34,11 @@ const schema = z
     YOUVERSION_APP_KEY: optionalString,
     // Which Bible version to show. 111 = NIV 2011 (needs the Biblica Fast-track licence accepted in the Platform portal)
     YOUVERSION_BIBLE_ID: z.coerce.number().int().positive().default(111),
+
+    // Account for app-store reviewers, who can't read our emails: signing in with this email sends no email,
+    // and the fixed code below always works. Set both or neither.
+    REVIEW_LOGIN_EMAIL: optionalString.transform((v) => v?.trim().toLowerCase()),
+    REVIEW_LOGIN_CODE: optionalString.refine((v) => v === undefined || /^\d{6}$/.test(v), 'must be 6 digits'),
   })
   .superRefine((env, ctx) => {
     const require = (key: keyof typeof env, why: string) => {
@@ -46,6 +51,9 @@ const schema = z
     if (env.NODE_ENV === 'production') {
       require('CRON_SECRET', 'required in production, so only your cron job can trigger reminders');
       require('YOUVERSION_APP_KEY', "required in production, to load the day's Bible text");
+    }
+    if (Boolean(env.REVIEW_LOGIN_EMAIL) !== Boolean(env.REVIEW_LOGIN_CODE)) {
+      ctx.addIssue({ code: 'custom', path: ['REVIEW_LOGIN_CODE'], message: 'set REVIEW_LOGIN_EMAIL and REVIEW_LOGIN_CODE together' });
     }
     if (env.EMAIL_PROVIDER === 'brevo') {
       require('BREVO_API_KEY', 'required when EMAIL_PROVIDER=brevo');

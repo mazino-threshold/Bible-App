@@ -20,3 +20,6 @@ process.env.CRON_SECRET = 'test-cron-secret-1234567890';
 // YouVersion is simulated by the harness; this key is never sent anywhere real
 process.env.YOUVERSION_APP_KEY = 'test-youversion-key';
 process.env.YOUVERSION_BIBLE_ID = '111';
+// The app-store review account: fixed code, no email
+process.env.REVIEW_LOGIN_EMAIL = 'test.review.reviewer@example.com';
+process.env.REVIEW_LOGIN_CODE = '246810';
