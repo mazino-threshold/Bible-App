@@ -172,4 +172,66 @@ describe('passages', () => {
     await api.request('GET', '/passages/today', { token });
     assert.deepEqual(await cachedDates(), [NEXT_MONDAY]);
   });
+
+  describe('GET /passages/week', () => {
+    it('requires sign-in', async () => {
+      assert.equal((await api.request('GET', '/passages/week')).status, 401);
+    });
+
+    it("returns every scheduled day's text this week, served from the cache next time", async () => {
+      await setReading(MONDAY, 'Genesis 1');
+      await setReading(WEDNESDAY, 'Genesis 2-3', 'Note');
+
+      const r = await api.request('GET', '/passages/week', { token });
+      assert.equal(r.status, 200);
+      assert.equal(r.body.weekStart, MONDAY);
+      assert.deepEqual(
+        r.body.passages.map((p: { date: string; passage: string }) => [p.date, p.passage]),
+        [
+          [MONDAY, 'Genesis 1'],
+          [WEDNESDAY, 'Genesis 2-3'],
+        ],
+      );
+      assert.equal(r.body.passages[1].notes, 'Note');
+      assert.equal(r.body.passages[1].version.copyright, 'Test copyright notice');
+      assert.deepEqual(r.body.unavailable, []);
+      assert.deepEqual(fakeYouVersion.passageCalls().sort(), ['GEN.1', 'GEN.2', 'GEN.3']);
+
+      fakeYouVersion.reset();
+      assert.equal((await api.request('GET', '/passages/week', { token })).status, 200);
+      assert.equal(fakeYouVersion.calls.length, 0, 'served from the cache');
+      // /passages/today uses the same cache
+      assert.equal((await api.request('GET', '/passages/today', { token })).body.passage.passage, 'Genesis 2-3');
+      assert.equal(fakeYouVersion.calls.length, 0);
+    });
+
+    it("lists a day it can't load under unavailable instead of failing the week", async () => {
+      await setReading(MONDAY, 'Genesis 1');
+      await setReading(WEDNESDAY, 'Read chapter one');
+      const r = await api.request('GET', '/passages/week', { token });
+      assert.equal(r.status, 200);
+      assert.equal(r.body.passages.length, 1);
+      assert.equal(r.body.unavailable.length, 1);
+      assert.equal(r.body.unavailable[0].date, WEDNESDAY);
+      assert.match(r.body.unavailable[0].error, /couldn't be understood/);
+    });
+
+    it('on Sunday gives the coming week', async () => {
+      await setReading(NEXT_MONDAY, 'Genesis 4');
+      setNigeriaTime(SUNDAY);
+      const r = await api.request('GET', '/passages/week', { token });
+      assert.equal(r.body.weekStart, NEXT_MONDAY);
+      assert.deepEqual(r.body.passages.map((p: { date: string }) => p.date), [NEXT_MONDAY]);
+    });
+
+    it('is gzipped for clients that accept it', async () => {
+      // Over compression's 1 KB minimum (the fake Bible text is tiny)
+      await setReading(WEDNESDAY, 'Genesis 1-3', 'A long note. '.repeat(150));
+      await api.request('GET', '/passages/week', { token }); // warm the cache
+      const res = await fetch(`${api.baseUrl}/passages/week`, {
+        headers: { Authorization: `Bearer ${token}`, 'Accept-Encoding': 'gzip' },
+      });
+      assert.equal(res.headers.get('content-encoding'), 'gzip');
+    });
+  });
 });

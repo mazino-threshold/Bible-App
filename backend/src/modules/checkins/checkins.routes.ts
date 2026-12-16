@@ -4,6 +4,7 @@ import {
   checkInHandler,
   getMyCurrentWeekHandler,
   getMyWeekHandler,
+  setCheckInHandler,
   undoCheckInHandler,
 } from './checkins.controller';
 
@@ -16,3 +17,5 @@ checkInsRouter.post('/today', checkInHandler);
 checkInsRouter.delete('/today', undoCheckInHandler);
 checkInsRouter.get('/week', getMyCurrentWeekHandler);
 checkInsRouter.get('/weeks/:weekStart', getMyWeekHandler);
+// After the fixed paths above. Used by the app's offline queue
+checkInsRouter.put('/:date', setCheckInHandler);

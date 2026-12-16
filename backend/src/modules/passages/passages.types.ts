@@ -35,3 +35,12 @@ export interface DayPassageDto {
   chapters: PassageChapter[];
   fetchedAt: string;
 }
+
+/** A reading week's Bible text, for saving on the phone. */
+export interface WeekPassagesDto {
+  weekStart: string;
+  /** Scheduled days whose text loaded, in date order */
+  passages: DayPassageDto[];
+  /** Scheduled days whose text couldn't be loaded right now; the app can try /passages/today on the day */
+  unavailable: { date: string; passage: string; error: string }[];
+}

@@ -29,7 +29,8 @@ export const requireAuth: RequestHandler = async (req, _res, next) => {
   setContextUser(session.user.id);
   logger.debug('Auth: signed in', { role: session.user.role, sessionId: session.sessionId });
 
-  await touchSession(session.sessionId);
+  // Only about once an hour per device, so most requests skip this database call
+  if (session.needsTouch) await touchSession(session.sessionId);
 
   next();
 };

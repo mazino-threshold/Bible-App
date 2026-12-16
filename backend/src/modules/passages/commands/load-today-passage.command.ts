@@ -4,6 +4,7 @@ import { logger } from '../../../shared/logger';
 import { isReadingDay, todayInNigeria, weekStart } from '../../../shared/time';
 import { fetchBible, fetchPassage, YouVersionError } from '../../../shared/youversion';
 import { findReadingsBetween } from '../../schedule/data/schedule.reads';
+import type { ReadingRow } from '../../schedule/schedule.types';
 import { findCachedPassage } from '../data/passages.reads';
 import { saveCachedPassage } from '../data/passages.writes';
 import { parsePassage } from '../passage-parser';
@@ -24,29 +25,44 @@ export async function loadTodayPassage(): Promise<DayPassageDto> {
   const [reading] = await findReadingsBetween(today, today);
   if (!reading) throw new HttpError(404, 'No reading has been scheduled for today');
 
+  return loadDayPassage(reading, "Today's reading");
+}
+
+/**
+ * One day's Bible text, from the cache or YouVersion. Throws HttpError if it can't be loaded.
+ * @param what how to name the reading in error messages, e.g. "Today's reading"
+ */
+export async function loadDayPassage(reading: ReadingRow, what: string): Promise<DayPassageDto> {
+  const date = reading.reading_date;
   const bibleId = env.YOUVERSION_BIBLE_ID;
-  const cached = await findCachedPassage(today, bibleId);
-  // If the admin has changed today's reading since it was cached, the old text is no good
+  const cached = await findCachedPassage(date, bibleId);
+  // If the admin has changed the reading since it was cached, the old text is no good
   if (cached && cached.passage === reading.passage) {
-    logger.debug('Passage served from cache', { date: today, bibleId });
+    logger.debug('Passage served from cache', { date, bibleId });
     return toDayPassageDto(cached, reading.notes);
   }
 
-  const key = `${today}|${bibleId}|${reading.passage}`;
+  const key = `${date}|${bibleId}|${reading.passage}`;
   let pending = inFlight.get(key);
   if (!pending) {
-    pending = fetchAndSave(today, bibleId, reading.passage, Boolean(cached)).finally(() => inFlight.delete(key));
+    pending = fetchAndSave(date, bibleId, reading.passage, Boolean(cached), what).finally(() => inFlight.delete(key));
     inFlight.set(key, pending);
   }
   return toDayPassageDto(await pending, reading.notes);
 }
 
-async function fetchAndSave(date: string, bibleId: number, passage: string, replacing: boolean): Promise<PassageCacheRow> {
+async function fetchAndSave(
+  date: string,
+  bibleId: number,
+  passage: string,
+  replacing: boolean,
+  what: string,
+): Promise<PassageCacheRow> {
   const parsed = parsePassage(passage);
   if (!parsed.ok) {
     // Readings saved before the admin form checked passages could be in a form we don't understand
     logger.error('Passage not loaded: reading not understood', { date, passage, reason: parsed.error });
-    throw new HttpError(422, `Today's reading "${passage}" couldn't be understood, so the Bible text can't be shown`);
+    throw new HttpError(422, `${what} "${passage}" couldn't be understood, so the Bible text can't be shown`);
   }
 
   const started = performance.now();
@@ -91,7 +107,7 @@ async function fetchAndSave(date: string, bibleId: number, passage: string, repl
       ...(err.status === 403 ? { hint: `Licence for Bible ${bibleId} not accepted, or wrong YOUVERSION_APP_KEY` } : {}),
     });
     if (err.status === 404) {
-      throw new HttpError(422, `Part of today's reading "${passage}" couldn't be found in this Bible version`);
+      throw new HttpError(422, `Part of ${what.charAt(0).toLowerCase() + what.slice(1)} "${passage}" couldn't be found in this Bible version`);
     }
     throw new HttpError(503, "The Bible text couldn't be loaded right now. Please try again in a few minutes");
   }

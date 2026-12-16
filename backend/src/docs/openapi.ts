@@ -5,6 +5,7 @@ import { logoutSchema, registerSchema, requestCodeSchema, verifyCodeSchema } fro
 import { domainRuleSchema } from '../modules/email-domains/email-domains.schemas';
 import { pushTokenSchema } from '../modules/push/push.schemas';
 import { runRemindersSchema } from '../modules/reminders/reminders.schemas';
+import { setCheckInSchema } from '../modules/checkins/checkins.schemas';
 import { saveWeekSchema } from '../modules/schedule/schedule.schemas';
 import { DELETED_ACCOUNT_RETENTION_DAYS } from '../modules/users/users.constants';
 import { roleChangeSchema, statusChangeSchema, updateProfileSchema } from '../modules/users/users.schemas';
@@ -225,10 +226,40 @@ export const openApiSpec = {
           },
         },
       },
+      DayPassage: {
+        type: 'object',
+        properties: {
+          date: { type: 'string', example: '2026-11-07' },
+          passage: { type: 'string', example: 'Genesis 16-18', description: 'The reading as the admin entered it' },
+          notes: { type: ['string', 'null'] },
+          version: {
+            type: 'object',
+            properties: {
+              id: { type: 'integer', example: 111 },
+              abbreviation: { type: 'string', example: 'NIV' },
+              title: { type: 'string', example: 'New International Version 2011' },
+              copyright: { type: 'string', description: 'Must be shown with the text' },
+            },
+          },
+          chapters: {
+            type: 'array',
+            description: 'In reading order: one per chapter',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', example: 'GEN.16' },
+                reference: { type: 'string', example: 'Genesis 16' },
+                html: { type: 'string', example: '<div><div class="s1">Hagar and Ishmael</div><div class="p"><span class="yv-v" v="1"></span><span class="yv-vlbl">1</span>Now Sarai...</div></div>' },
+              },
+            },
+          },
+          fetchedAt: { type: 'string', format: 'date-time', description: 'When the text was fetched from YouVersion' },
+        },
+      },
       TodayCheckIn: {
         type: 'object',
         properties: {
-          date: { type: 'string', description: "Today's date in Nigeria" },
+          date: { type: 'string', description: 'The day that was set (for /check-ins/today: today in Nigeria)' },
           checkedIn: { type: 'boolean' },
           streak: { type: 'integer' },
         },
@@ -495,42 +526,42 @@ export const openApiSpec = {
           200: jsonResponse("Today's Bible text", {
             type: 'object',
             properties: {
-              passage: {
-                type: 'object',
-                properties: {
-                  date: { type: 'string', example: '2026-11-07' },
-                  passage: { type: 'string', example: 'Genesis 16-18', description: 'The reading as the admin entered it' },
-                  notes: { type: ['string', 'null'] },
-                  version: {
-                    type: 'object',
-                    properties: {
-                      id: { type: 'integer', example: 111 },
-                      abbreviation: { type: 'string', example: 'NIV' },
-                      title: { type: 'string', example: 'New International Version 2011' },
-                      copyright: { type: 'string', description: 'Must be shown with the text' },
-                    },
-                  },
-                  chapters: {
-                    type: 'array',
-                    description: 'In reading order: one per chapter',
-                    items: {
-                      type: 'object',
-                      properties: {
-                        id: { type: 'string', example: 'GEN.16' },
-                        reference: { type: 'string', example: 'Genesis 16' },
-                        html: { type: 'string', example: '<div><div class="s1">Hagar and Ishmael</div><div class="p"><span class="yv-v" v="1"></span><span class="yv-vlbl">1</span>Now Sarai...</div></div>' },
-                      },
-                    },
-                  },
-                  fetchedAt: { type: 'string', format: 'date-time', description: 'When the text was fetched from YouVersion' },
-                },
-              },
+              passage: ref('DayPassage'),
             },
           }),
           401: errorResponse('Not signed in'),
           404: errorResponse('Sunday, or no reading scheduled today'),
           422: errorResponse("Today's reading couldn't be understood, or isn't in this Bible version"),
           503: errorResponse('YouVersion could not be reached; try again later'),
+        },
+      },
+    },
+    '/passages/week': {
+      get: {
+        tags: ['Passages'],
+        summary: "The whole reading week's text, for saving on the phone so reading works offline",
+        description:
+          'Monday to Saturday it is the current week; on Sunday it is the coming week, ready for Monday. ' +
+          'Only scheduled days are included. A day whose text cannot be loaded right now is listed under `unavailable` ' +
+          'with the reason, instead of failing the whole week: the app can try `/passages/today` on that day. ' +
+          'Same rules as `/passages/today`: style the HTML with bible.css and always show `version.copyright`.',
+        security: signedIn,
+        responses: {
+          200: jsonResponse("The week's Bible text", {
+            type: 'object',
+            properties: {
+              weekStart: { type: 'string', example: '2026-11-02' },
+              passages: { type: 'array', items: ref('DayPassage'), description: 'In date order' },
+              unavailable: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: { date: { type: 'string' }, passage: { type: 'string' }, error: { type: 'string' } },
+                },
+              },
+            },
+          }),
+          401: errorResponse('Not signed in'),
         },
       },
     },
@@ -553,6 +584,27 @@ export const openApiSpec = {
           200: todayCheckInResponse('Check-in removed'),
           400: errorResponse("Sunday, or no reading scheduled today"),
           401: errorResponse('Not signed in'),
+        },
+      },
+    },
+    '/check-ins/{date}': {
+      put: {
+        tags: ['Check-ins'],
+        summary: 'Tick or untick a given day. For the offline queue: send the date the user ticked on',
+        description:
+          'Sets the state (not a toggle), so resending is harmless. Today is always open; **yesterday stays open until ' +
+          'midnight tonight** (Nigeria time), so a tick made offline late at night still counts for that day when the phone ' +
+          'reconnects. Older days return 409 and should be dropped from the queue. The streak is as of today.',
+        security: signedIn,
+        parameters: [
+          { name: 'date', in: 'path', required: true, description: 'YYYY-MM-DD', schema: { type: 'string', example: '2026-11-04' } },
+        ],
+        requestBody: jsonBody(setCheckInSchema, { checkedIn: true }),
+        responses: {
+          200: todayCheckInResponse('Saved'),
+          400: errorResponse('Bad date or body, a future day, a Sunday, or no reading scheduled that day'),
+          401: errorResponse('Not signed in'),
+          409: errorResponse('The day is locked: its 24-hour grace window has passed'),
         },
       },
     },

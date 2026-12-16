@@ -1,4 +1,5 @@
 // Pure rules for check-ins: no database, no HTTP. Dates are 'YYYY-MM-DD' strings, which compare correctly as text.
+import { addDays } from '../../shared/time';
 import type { DayStatus, ReadingHistoryRow } from './checkins.types';
 
 export function dayStatus(date: string, today: string, hasReading: boolean, checkedIn: boolean): DayStatus {
@@ -11,6 +12,18 @@ export function dayStatus(date: string, today: string, hasReading: boolean, chec
 /** Only today's box can be changed, and only if there is a reading today. */
 export function canToggle(date: string, today: string, hasReading: boolean): boolean {
   return date === today && hasReading;
+}
+
+/**
+ * Whether a check-in for this date can still be set or removed.
+ * Today is always open. Yesterday stays open until midnight tonight (a 24-hour grace window), so a tick made
+ * offline late in the evening still counts for the day it was made once the phone reconnects.
+ * Older days are locked; future days aren't open yet.
+ */
+export function checkInWindow(date: string, today: string): 'open' | 'future' | 'locked' {
+  if (date > today) return 'future';
+  if (date === today || date === addDays(today, -1)) return 'open';
+  return 'locked';
 }
 
 /**
