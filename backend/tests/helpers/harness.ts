@@ -174,6 +174,8 @@ export interface TestApi {
   /** Registers and signs in a new user, returning their session token. */
   signUp(email: string, name?: string): Promise<string>;
   close(): Promise<void>;
+  /** e.g. http://localhost:54321, for calls that need the raw response */
+  baseUrl: string;
 }
 
 export async function startApi(): Promise<TestApi> {
@@ -199,6 +201,7 @@ export async function startApi(): Promise<TestApi> {
 
   return {
     request,
+    baseUrl: base,
     async signUp(email, name = 'Test User') {
       const registered = await request('POST', '/auth/register', { body: { name, email, phone: '08030000000' } });
       if (registered.status !== 201) throw new Error(`Register failed: ${JSON.stringify(registered.body)}`);

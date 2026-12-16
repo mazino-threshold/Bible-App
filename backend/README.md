@@ -48,6 +48,21 @@ Push reminders go out at 6 AM and 9 PM Nigeria time, Mon–Sat, to users with re
 - **Keep-alive:** Render's free plan puts the server to sleep after about 15 minutes without requests, and waking it takes 30–60 seconds. A cron-job.org job calls `GET /health/live` every 10 minutes from 05:30 to 23:00 Nigeria time, so the server is already awake for the 6:00 reminder and for people using the app. `/health/live` never touches the database, so Neon can still sleep when idle (`/health` does check the database; use it for monitoring, not keep-alive).
 - Locally, leave `CRON_SECRET` empty and send `{ "hour": 6 }` to run a slot immediately (refused in production).
 
+## Offline check-ins
+
+The app ticks straight away and keeps a queue on the phone, sending it when the connection comes back (like a WhatsApp message waiting to send). It uses `PUT /check-ins/{date}` with `{ "checkedIn": true | false }`:
+
+- The phone sends **the date the user ticked on**, so a tick made at 11:50 PM that only arrives the next morning still counts for the right day.
+- **24-hour grace window:** today is always open, and yesterday stays open until midnight tonight (Nigeria time). Older days get 409 (locked) and future days 400. The phone's clock can't reach further back than that.
+- It sets a state rather than toggling, so resending is harmless. If the user ticks then unticks while offline, the app only needs to send the final state.
+- `POST/DELETE /check-ins/today` still work (older app versions). In the week view `canToggle` is still only true for today: the grace window is for the queue, not for ticking yesterday by hand.
+
+## Speed on slow networks
+
+- Responses are gzipped (`compression`): Bible chapter HTML shrinks a lot.
+- Signed-in requests skip the session "last used" update unless it's over an hour old, saving a database call on most requests.
+- Express sends an `ETag` with JSON responses, so a client that sends `If-None-Match` gets a small `304` when nothing has changed.
+
 ## Deactivating users
 
 Admins can deactivate someone who keeps defaulting or has left (`POST /admin/users/{id}/deactivate`, optional `reason`) and reactivate them when they come back (`POST /admin/users/{id}/reactivate`). `GET /admin/users?status=active|deactivated|all` lists everyone.
@@ -64,6 +79,7 @@ Admins can deactivate someone who keeps defaulting or has left (`POST /admin/use
 - The text comes from the [YouVersion Platform API](https://developers.youversion.com/api/bibles), set by `YOUVERSION_APP_KEY` and `YOUVERSION_BIBLE_ID` (default 111 = NIV, which needs the Biblica Fast-track licence accepted in the Platform portal; 3034 = Berean Standard Bible needs none).
 - **Cache:** the first request of the day fetches it (one YouVersion call per chapter) and saves it in `passage_cache`; every request after that is served from the database. It's in the database, not memory, because Render's free plan restarts the server when idle. If the admin changes today's reading, the new text is fetched on the next request.
 - **Sunday clear:** a cron-job.org job calls `POST /internal/passage-cache/clear` with `X-Cron-Secret` every Sunday (e.g. 23:00 Nigeria time). If it's ever missed, last week's rows are removed anyway the next time a day is cached.
+- **Whole week for offline reading:** `GET /passages/week` returns every scheduled day's text for the reading week (on Sunday: the coming week), using the same cache. The app saves it on the phone, so reading works without a connection. A day that can't be loaded is listed under `unavailable` instead of failing the request.
 - The admin's weekly form only accepts passages the app can fetch, e.g. `Genesis 1-3`, `Psalm 23; Proverbs 3`, `John 3:1-21`, `Genesis 50 - Exodus 2`, `Jude`. Abbreviations like `Gen`, `1 Cor` and `Ps` work. At most 15 chapters a day.
 - The app must style the HTML with `https://cdn.youversion.com/platform/1/bible.css` and always show `version.copyright` with the text.
 - Tests never call YouVersion: it's simulated in `tests/helpers/harness.ts`.

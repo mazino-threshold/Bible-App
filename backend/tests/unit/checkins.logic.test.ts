@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { calculateStreak, canToggle, dayStatus } from '../../src/modules/checkins/checkins.logic';
+import { calculateStreak, canToggle, checkInWindow, dayStatus } from '../../src/modules/checkins/checkins.logic';
 
 const TODAY = '2026-11-04'; // Wednesday
 
@@ -65,5 +65,20 @@ describe('streak', () => {
 
   it('is 0 with no history', () => {
     assert.equal(calculateStreak([], TODAY), 0);
+  });
+});
+
+describe('checkInWindow', () => {
+  it('today and yesterday are open; older days locked; future days not yet', () => {
+    assert.equal(checkInWindow(TODAY, TODAY), 'open');
+    assert.equal(checkInWindow('2026-11-03', TODAY), 'open');
+    assert.equal(checkInWindow('2026-11-02', TODAY), 'locked');
+    assert.equal(checkInWindow('2026-11-05', TODAY), 'future');
+  });
+
+  it('works across month and year boundaries', () => {
+    assert.equal(checkInWindow('2026-10-31', '2026-11-01'), 'open');
+    assert.equal(checkInWindow('2026-12-31', '2027-01-01'), 'open');
+    assert.equal(checkInWindow('2026-12-30', '2027-01-01'), 'locked');
   });
 });

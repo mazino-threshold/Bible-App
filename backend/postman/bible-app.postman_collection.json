@@ -12,6 +12,7 @@
     { "key": "code", "value": "" },
     { "key": "token", "value": "" },
     { "key": "weekStart", "value": "2026-11-02", "description": "A Monday, YYYY-MM-DD" },
+    { "key": "checkInDate", "value": "2026-11-04", "description": "Day to tick/untick: today, or yesterday until midnight (YYYY-MM-DD)" },
     { "key": "pushToken", "value": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]" },
     { "key": "cronSecret", "value": "", "description": "CRON_SECRET from .env (leave empty in development if not set)" },
     { "key": "emailDomain", "value": "spam-domain.com", "description": "A domain to block / allow (no @)" },
@@ -267,6 +268,26 @@
               }
             }
           ]
+        },
+        {
+          "name": "This week's Bible text (offline download)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/passages/week" },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has passages and unavailable lists', () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.passages).to.be.an('array');",
+                  "  pm.expect(b.unavailable).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -312,6 +333,26 @@
               "script": {
                 "type": "text/javascript",
                 "exec": ["pm.test('unticked', () => pm.expect(pm.response.json().checkedIn).to.eql(false));"]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set a day (offline queue)",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/check-ins/{{checkInDate}}",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"checkedIn\": true }" }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('saved, or a clear refusal', () => pm.expect(pm.response.code).to.be.oneOf([200, 400, 409]));"
+                ]
               }
             }
           ]

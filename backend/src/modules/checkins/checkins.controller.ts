@@ -1,7 +1,9 @@
 import type { Request, Response } from 'express';
 import { currentUser } from '../auth/auth.middleware';
 import { weekStartParams } from '../schedule/schedule.schemas';
+import { checkInDateParams, setCheckInSchema } from './checkins.schemas';
 import { checkInToday } from './commands/check-in.command';
+import { setCheckIn } from './commands/set-check-in.command';
 import { undoCheckInToday } from './commands/undo-check-in.command';
 import { getMyWeek } from './queries/get-my-week.query';
 
@@ -13,6 +15,13 @@ export async function checkInHandler(req: Request, res: Response) {
 /** DELETE /check-ins/today */
 export async function undoCheckInHandler(req: Request, res: Response) {
   res.json(await undoCheckInToday(currentUser(req).id));
+}
+
+/** PUT /check-ins/:date */
+export async function setCheckInHandler(req: Request, res: Response) {
+  const { date } = checkInDateParams.parse(req.params);
+  const { checkedIn } = setCheckInSchema.parse(req.body ?? {});
+  res.json(await setCheckIn(currentUser(req).id, date, checkedIn));
 }
 
 /** GET /check-ins/week */

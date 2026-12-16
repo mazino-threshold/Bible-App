@@ -1,3 +1,4 @@
+import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
@@ -28,6 +29,8 @@ app.use('/docs', docsRouter);
 app.use(requestLogger);
 app.use(helmet());
 app.use(cors());
+// Gzip responses: Bible chapters are mostly HTML and shrink a lot, which matters on slow mobile data
+app.use(compression());
 app.use(express.json());
 
 app.use('/health', healthRouter);
