@@ -5,8 +5,20 @@ import { insertUser } from '../../users/data/users.writes';
 import type { RegisterInput } from '../auth.schemas';
 import { sendLoginCode } from './send-login-code.command';
 
-/** Creates an account and emails a login code. Refused for disposable or blocked email domains. */
+/**
+ * Creates an account and emails a login code. Refused unless the BBRC Rules of Engagement were accepted, and for
+ * disposable or blocked email domains.
+ */
 export async function register(input: RegisterInput): Promise<void> {
+  if (input.acceptedRules !== true) {
+    logger.warn('Register refused: rules of engagement not accepted', { email: input.email });
+    // No field on purpose: older app versions show a bare 400 under the email field, so these members still see it
+    throw new HttpError(
+      400,
+      'Please update the BBRC app to the latest version and accept the Rules of Engagement to create an account',
+    );
+  }
+
   const domainCheck = await checkEmailDomain(input.email);
   if (domainCheck.blocked) {
     // The domain only, not the address

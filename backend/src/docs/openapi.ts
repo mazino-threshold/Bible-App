@@ -324,11 +324,17 @@ export const openApiSpec = {
       post: {
         tags: ['Auth'],
         summary: 'Create an account and email a login code',
-        requestBody: jsonBody(registerSchema, { name: 'Ada Obi', email: 'ada@example.com', phone: '+234 803 000 0000' }),
+        requestBody: jsonBody(registerSchema, {
+          name: 'Ada Obi',
+          email: 'ada@example.com',
+          phone: '+234 803 000 0000',
+          acceptedRules: true,
+        }),
         responses: {
           201: jsonResponse('Account created, code emailed', message),
           400: errorResponse(
-            'Invalid input, or the email provider is not allowed (disposable email, or a domain an admin blocked)',
+            'Invalid input, the Rules of Engagement not accepted, or the email provider is not allowed ' +
+              '(disposable email, or a domain an admin blocked)',
           ),
           409: errorResponse('Email already registered'),
           429: errorResponse('Code requested too recently'),

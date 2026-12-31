@@ -8,6 +8,7 @@ const USER_FIELDS = [
   'created_at',
   'deactivated_at',
   'deactivation_reason',
+  'rules_accepted_at',
 ];
 
 /** deleted_users columns that make a DeletedUserRow (the archived check-ins and history stay in the database). */

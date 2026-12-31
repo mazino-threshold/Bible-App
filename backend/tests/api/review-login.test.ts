@@ -21,7 +21,7 @@ describe('app review account', () => {
 
   it('registers without sending an email', async () => {
     const r = await api.request('POST', '/auth/register', {
-      body: { name: 'Play Review', email: REVIEW_EMAIL.toUpperCase(), phone: '08030000000' },
+      body: { name: 'Play Review', email: REVIEW_EMAIL.toUpperCase(), phone: '08030000000', acceptedRules: true },
     });
     assert.equal(r.status, 201);
     assert.deepEqual(emailSubjectsTo(REVIEW_EMAIL), []);
@@ -35,7 +35,7 @@ describe('app review account', () => {
 
   it('does not let other accounts use the fixed code', async () => {
     const reg = await api.request('POST', '/auth/register', {
-      body: { name: 'Other Member', email: OTHER_EMAIL, phone: '08030000001' },
+      body: { name: 'Other Member', email: OTHER_EMAIL, phone: '08030000001', acceptedRules: true },
     });
     assert.equal(reg.status, 201);
     assert.equal(emailSubjectsTo(OTHER_EMAIL).length, 1);

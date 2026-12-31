@@ -28,18 +28,39 @@ describe('auth and profile', () => {
     assert.deepEqual(r.body.details.map((d: { field: string }) => d.field), ['name', 'email', 'phone']);
   });
 
+  it('refuses to create an account unless the rules of engagement are accepted', async () => {
+    // Older app versions don't send acceptedRules at all
+    for (const acceptedRules of [undefined, false]) {
+      const r = await api.request('POST', '/auth/register', {
+        body: { name: 'Ada Test', email: EMAIL, phone: '+234 803 000 0000', acceptedRules },
+      });
+      assert.equal(r.status, 400);
+      assert.match(r.body.error, /Rules of Engagement/);
+      // No field, so older app versions still show the message
+      assert.equal(r.body.details, undefined);
+    }
+    const { rowCount } = await pool.query('SELECT 1 FROM users WHERE email = $1', [EMAIL.toLowerCase()]);
+    assert.equal(rowCount, 0);
+  });
+
   it('registers and emails a 6-digit code', async () => {
     const r = await api.request('POST', '/auth/register', {
-      body: { name: 'Ada Test', email: EMAIL, phone: '+234 803 000 0000' },
+      body: { name: 'Ada Test', email: EMAIL, phone: '+234 803 000 0000', acceptedRules: true },
     });
     assert.equal(r.status, 201);
     firstCode = lastLoginCode();
     assert.match(firstCode, /^\d{6}$/);
   });
 
+  it('records when the rules of engagement were accepted', async () => {
+    const { rows } = await pool.query('SELECT rules_accepted_at FROM users WHERE email = $1', [EMAIL.toLowerCase()]);
+    assert.ok(rows[0].rules_accepted_at instanceof Date);
+    assert.ok(Date.now() - rows[0].rules_accepted_at.getTime() < 60_000);
+  });
+
   it('rejects the same email again, whatever the capitalisation', async () => {
     const r = await api.request('POST', '/auth/register', {
-      body: { name: 'Again', email: EMAIL.toUpperCase(), phone: '08030000000' },
+      body: { name: 'Again', email: EMAIL.toUpperCase(), phone: '08030000000', acceptedRules: true },
     });
     assert.equal(r.status, 409);
   });

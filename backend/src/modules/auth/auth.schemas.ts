@@ -5,6 +5,10 @@ export const registerSchema = z.object({
   name: nameField,
   email: emailField,
   phone: phoneField,
+  // Must be true: the member agreed to the BBRC Rules of Engagement. Optional here only so that older app versions,
+  // which don't send it, get a clear "update the app" message from the register command instead of a field error
+  // they can't display.
+  acceptedRules: z.boolean().optional(),
 });
 
 export const requestCodeSchema = z.object({
