@@ -4,11 +4,15 @@ import { DELETED_USER_COLUMNS, userColumns } from './user-columns';
 
 const UNIQUE_VIOLATION = '23505';
 
-/** Returns null if the email is already registered. */
+/**
+ * Records the Rules of Engagement as accepted now: only call this once the member has accepted them.
+ * Returns null if the email is already registered.
+ */
 export async function insertUser(user: { name: string; email: string; phone: string }): Promise<UserRow | null> {
   try {
     const { rows } = await db.query<UserRow>(
-      `INSERT INTO users (name, email, phone) VALUES ($1, $2, $3) RETURNING ${userColumns()}`,
+      `INSERT INTO users (name, email, phone, rules_accepted_at) VALUES ($1, $2, $3, now())
+       RETURNING ${userColumns()}`,
       [user.name, user.email, user.phone],
     );
     return rows[0]!;
@@ -33,6 +37,15 @@ export async function updateUser(
       WHERE id = $1
       RETURNING ${userColumns()}`,
     [id, changes.name ?? null, changes.phone ?? null, changes.remindersEnabled ?? null],
+  );
+  return rows[0];
+}
+
+/** Records the Rules of Engagement as accepted now, keeping the first time if already accepted. */
+export async function markRulesAccepted(id: string): Promise<UserRow | undefined> {
+  const { rows } = await db.query<UserRow>(
+    `UPDATE users SET rules_accepted_at = COALESCE(rules_accepted_at, now()) WHERE id = $1 RETURNING ${userColumns()}`,
+    [id],
   );
   return rows[0];
 }
@@ -96,10 +109,10 @@ export async function archiveAndDeleteUser(
        SELECT ${userColumns()} FROM users WHERE id = $1 FOR UPDATE
      ), archived AS (
        INSERT INTO deleted_users (id, name, email, phone, role, reminders_enabled, created_at,
-                                  deactivated_at, deactivation_reason, check_ins, status_changes,
+                                  deactivated_at, deactivation_reason, rules_accepted_at, check_ins, status_changes,
                                   requested_by, deleted_by, deletion_reason, purge_after)
        SELECT t.id, t.name, t.email, t.phone, t.role, t.reminders_enabled, t.created_at,
-              t.deactivated_at, t.deactivation_reason,
+              t.deactivated_at, t.deactivation_reason, t.rules_accepted_at,
               coalesce(
                 (SELECT jsonb_agg(c.check_in_date ORDER BY c.check_in_date) FROM check_ins c WHERE c.user_id = t.id),
                 '[]'
@@ -137,8 +150,9 @@ export async function restoreDeletedUser(id: string): Promise<UserRow | 'email_t
          DELETE FROM deleted_users WHERE id = $1 RETURNING *
        ), restored AS (
          INSERT INTO users (id, name, email, phone, role, reminders_enabled, created_at,
-                            deactivated_at, deactivation_reason)
-         SELECT id, name, email, phone, role, reminders_enabled, created_at, deactivated_at, deactivation_reason
+                            deactivated_at, deactivation_reason, rules_accepted_at)
+         SELECT id, name, email, phone, role, reminders_enabled, created_at, deactivated_at, deactivation_reason,
+                rules_accepted_at
            FROM archived
          RETURNING ${userColumns()}
        ), check_ins_restored AS (

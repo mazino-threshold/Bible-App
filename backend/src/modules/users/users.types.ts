@@ -13,6 +13,8 @@ export interface UserRow {
   /** null while the account is active. */
   deactivated_at: Date | null;
   deactivation_reason: string | null;
+  /** When they agreed to the BBRC Rules of Engagement; null for members who joined before the rules were added. */
+  rules_accepted_at: Date | null;
 }
 
 /** A user as sent to the app. */
@@ -24,6 +26,8 @@ export interface UserDto {
   role: Role;
   remindersEnabled: boolean;
   createdAt: Date;
+  /** When they accepted the BBRC Rules of Engagement. null for members who joined before the rules: the app asks them. */
+  rulesAcceptedAt: Date | null;
 }
 
 export type DeletionRequestedBy = 'user' | 'admin';

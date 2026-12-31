@@ -83,7 +83,11 @@ export const openApiSpec = {
     version: '1.0.0',
     description:
       'To sign in: **register** (or **request-code**), get the 6-digit code from your email, then **verify-code**. ' +
-      'Copy the `token` from the response, click **Authorize** above and paste it.',
+      'Copy the `token` from the response, click **Authorize** above and paste it.\n\n' +
+      '**App version:** the app sends `X-App-Version` (e.g. `1.1.0`) with every request. Versions below ' +
+      '`MIN_APP_VERSION` get **426** with `code: "app_update_required"`, and the app shows its Update required screen. ' +
+      'From `BLOCK_OLD_APPS_FROM`, requests with no version (installs from before it was sent) get the same 426, ' +
+      'with a message telling the member to update. /health, /internal, /docs and /public are never refused.',
   },
   components: {
     securitySchemes: {
@@ -116,6 +120,14 @@ export const openApiSpec = {
           role: { type: 'string', enum: ['user', 'admin'] },
           remindersEnabled: { type: 'boolean', description: 'Push reminders at 6 AM and 9 PM on reading days' },
           createdAt: { type: 'string', format: 'date-time' },
+          rulesAcceptedAt: {
+            type: 'string',
+            format: 'date-time',
+            nullable: true,
+            description:
+              'When they accepted the Rules of Engagement. null for members who joined before the rules: the app shows ' +
+              'the rules and calls POST /me/rules-acceptance before letting them carry on',
+          },
         },
       },
       CommunityLink: {
@@ -324,11 +336,17 @@ export const openApiSpec = {
       post: {
         tags: ['Auth'],
         summary: 'Create an account and email a login code',
-        requestBody: jsonBody(registerSchema, { name: 'Ada Obi', email: 'ada@example.com', phone: '+234 803 000 0000' }),
+        requestBody: jsonBody(registerSchema, {
+          name: 'Ada Obi',
+          email: 'ada@example.com',
+          phone: '+234 803 000 0000',
+          acceptedRules: true,
+        }),
         responses: {
           201: jsonResponse('Account created, code emailed', message),
           400: errorResponse(
-            'Invalid input, or the email provider is not allowed (disposable email, or a domain an admin blocked)',
+            'Invalid input, the Rules of Engagement not accepted, or the email provider is not allowed ' +
+              '(disposable email, or a domain an admin blocked)',
           ),
           409: errorResponse('Email already registered'),
           429: errorResponse('Code requested too recently'),
@@ -417,6 +435,18 @@ export const openApiSpec = {
             },
           }),
           400: errorResponse('Invalid reason, or the only admin'),
+          401: errorResponse('Not signed in'),
+        },
+      },
+    },
+    '/me/rules-acceptance': {
+      post: {
+        tags: ['Profile'],
+        summary: 'Accept the Rules of Engagement (members who joined before the rules)',
+        description: 'Sets rulesAcceptedAt to now. If already accepted, the first time is kept. Safe to repeat.',
+        security: signedIn,
+        responses: {
+          200: jsonResponse('Accepted', { type: 'object', properties: { user: ref('User') } }),
           401: errorResponse('Not signed in'),
         },
       },

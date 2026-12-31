@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAdmin, requireAuth } from '../auth/auth.middleware';
 import {
+  acceptRulesHandler,
   deactivateUserHandler,
   deleteMeHandler,
   deleteUserHandler,
@@ -20,6 +21,7 @@ meRouter.use(requireAuth);
 meRouter.get('/', getMeHandler);
 meRouter.patch('/', updateMeHandler);
 meRouter.delete('/', deleteMeHandler);
+meRouter.post('/rules-acceptance', acceptRulesHandler);
 
 /** Admins only: manage users. Mounted at /admin/users */
 export const adminUsersRouter = Router();

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { db } from '../../src/db/pool';
 import { makeAdmin } from '../../src/modules/users/commands/make-admin.command';
-import { deleteTestData, lastLoginCode, pool, startApi, type TestApi } from '../helpers/harness';
+import { deleteTestData, emailSubjectsTo, fakeExpo, lastLoginCode, pool, startApi, type TestApi } from '../helpers/harness';
 
 const P = 'test.auth.';
 const EMAIL = `${P}Ada@Example.com`;
@@ -28,18 +28,50 @@ describe('auth and profile', () => {
     assert.deepEqual(r.body.details.map((d: { field: string }) => d.field), ['name', 'email', 'phone']);
   });
 
+  it('refuses to create an account unless the rules of engagement are accepted', async () => {
+    // Older app versions don't send acceptedRules at all
+    for (const acceptedRules of [undefined, false]) {
+      const r = await api.request('POST', '/auth/register', {
+        body: { name: 'Ada Test', email: EMAIL, phone: '+234 803 000 0000', acceptedRules },
+      });
+      assert.equal(r.status, 400);
+      assert.match(r.body.error, /Rules of Engagement/);
+      // No field, so older app versions still show the message
+      assert.equal(r.body.details, undefined);
+    }
+    const { rowCount } = await pool.query('SELECT 1 FROM users WHERE email = $1', [EMAIL.toLowerCase()]);
+    assert.equal(rowCount, 0);
+  });
+
   it('registers and emails a 6-digit code', async () => {
     const r = await api.request('POST', '/auth/register', {
-      body: { name: 'Ada Test', email: EMAIL, phone: '+234 803 000 0000' },
+      body: { name: 'Ada Test', email: EMAIL, phone: '+234 803 000 0000', acceptedRules: true },
     });
     assert.equal(r.status, 201);
     firstCode = lastLoginCode();
     assert.match(firstCode, /^\d{6}$/);
   });
 
+  it('sends the welcome email after the code', () => {
+    const subjects = emailSubjectsTo(EMAIL.toLowerCase());
+    assert.equal(subjects.length, 2);
+    assert.match(subjects[0]!, /code/);
+    assert.equal(subjects[1], 'Welcome to the Brethren Bible Reading Club');
+  });
+
+  it('tells the club inbox about the new member', () => {
+    assert.ok(emailSubjectsTo('test.alerts@example.com').includes('New member: Ada Test'));
+  });
+
+  it('records when the rules of engagement were accepted', async () => {
+    const { rows } = await pool.query('SELECT rules_accepted_at FROM users WHERE email = $1', [EMAIL.toLowerCase()]);
+    assert.ok(rows[0].rules_accepted_at instanceof Date);
+    assert.ok(Date.now() - rows[0].rules_accepted_at.getTime() < 60_000);
+  });
+
   it('rejects the same email again, whatever the capitalisation', async () => {
     const r = await api.request('POST', '/auth/register', {
-      body: { name: 'Again', email: EMAIL.toUpperCase(), phone: '08030000000' },
+      body: { name: 'Again', email: EMAIL.toUpperCase(), phone: '08030000000', acceptedRules: true },
     });
     assert.equal(r.status, 409);
   });
@@ -124,6 +156,23 @@ describe('auth and profile', () => {
     assert.equal(admin.role, 'admin');
     assert.equal((await api.request('GET', '/me', { token })).body.user.role, 'admin');
     await assert.rejects(makeAdmin(`${P}nobody@example.com`), /No user with email/);
+  });
+
+  it("pushes new sign-ups to admins' phones", async () => {
+    const adminPhone = 'ExponentPushToken[test-auth-admin]';
+    const saved = await api.request('POST', '/me/push-tokens', { token, body: { token: adminPhone } });
+    assert.equal(saved.status, 204);
+    fakeExpo.reset();
+
+    const r = await api.request('POST', '/auth/register', {
+      body: { name: 'Bayo Test', email: `${P}bayo@example.com`, phone: '+234 803 000 0001', acceptedRules: true },
+    });
+    assert.equal(r.status, 201);
+    const push = fakeExpo.calls.flat().find((m) => m.to === adminPhone);
+    assert.ok(push, 'the admin got a push');
+    assert.equal(push.title, 'New member signed up');
+    assert.equal(push.body, 'Bayo Test just created an account.');
+    assert.equal(push.data?.type, 'new_member');
   });
 
   it('health check works', async () => {

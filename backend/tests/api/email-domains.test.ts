@@ -15,7 +15,7 @@ describe('blocked email domains', () => {
   let memberToken: string;
 
   const register = (email: string) =>
-    api.request('POST', '/auth/register', { body: { name: 'Domain Test', email, phone: '08030000000' } });
+    api.request('POST', '/auth/register', { body: { name: 'Domain Test', email, phone: '08030000000', acceptedRules: true } });
   const setRule = (domain: string, body: unknown, token = adminToken) =>
     api.request('PUT', `/admin/email-domains/${domain}`, { token, body });
 

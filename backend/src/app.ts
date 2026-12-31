@@ -2,6 +2,7 @@ import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import path from 'node:path';
 import { docsRouter } from './docs/docs.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { checkInsRouter } from './modules/checkins/checkins.routes';
@@ -14,6 +15,7 @@ import { remindersRouter } from './modules/reminders/reminders.routes';
 import { adminReportsRouter } from './modules/reports/reports.routes';
 import { adminScheduleRouter, scheduleRouter } from './modules/schedule/schedule.routes';
 import { adminDeletedUsersRouter, adminUsersRouter, meRouter } from './modules/users/users.routes';
+import { requireSupportedApp } from './shared/app-version';
 import { errorHandler, notFound } from './shared/errors';
 import { requestLogger } from './shared/request-logger';
 
@@ -26,12 +28,17 @@ app.set('trust proxy', 1);
 // They also go before the request logger, so loading Swagger's files doesn't flood the logs.
 app.use('/docs', docsRouter);
 
+// Images for emails (the logo). Before helmet, whose Cross-Origin-Resource-Policy would stop webmail showing them
+app.use('/public', express.static(path.join(__dirname, '..', 'public'), { maxAge: '30d', index: false }));
+
 app.use(requestLogger);
 app.use(helmet());
 app.use(cors());
 // Gzip responses: Bible chapters are mostly HTML and shrink a lot, which matters on slow mobile data
 app.use(compression());
 app.use(express.json());
+// Old app installs are told to update (see MIN_APP_VERSION and BLOCK_OLD_APPS_FROM)
+app.use(requireSupportedApp);
 
 app.use('/health', healthRouter);
 app.use('/auth', authRouter);

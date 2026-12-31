@@ -23,3 +23,5 @@ process.env.YOUVERSION_BIBLE_ID = '111';
 // The app-store review account: fixed code, no email
 process.env.REVIEW_LOGIN_EMAIL = 'test.review.reviewer@example.com';
 process.env.REVIEW_LOGIN_CODE = '246810';
+// The club inbox told about new sign-ups
+process.env.NEW_MEMBER_ALERT_EMAIL = 'test.alerts@example.com';

@@ -203,7 +203,7 @@ export async function startApi(): Promise<TestApi> {
     request,
     baseUrl: base,
     async signUp(email, name = 'Test User') {
-      const registered = await request('POST', '/auth/register', { body: { name, email, phone: '08030000000' } });
+      const registered = await request('POST', '/auth/register', { body: { name, email, phone: '08030000000', acceptedRules: true } });
       if (registered.status !== 201) throw new Error(`Register failed: ${JSON.stringify(registered.body)}`);
       const verified = await request('POST', '/auth/verify-code', { body: { email, code: lastLoginCode() } });
       if (verified.status !== 200) throw new Error(`Verify failed: ${JSON.stringify(verified.body)}`);

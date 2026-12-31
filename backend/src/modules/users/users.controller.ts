@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { currentUser } from '../auth/auth.middleware';
+import { acceptRules } from './commands/accept-rules.command';
 import { deactivateUser } from './commands/deactivate-user.command';
 import { deleteMyAccount } from './commands/delete-my-account.command';
 import { deleteUser } from './commands/delete-user.command';
@@ -27,6 +28,12 @@ export async function getMeHandler(req: Request, res: Response) {
 /** PATCH /me */
 export async function updateMeHandler(req: Request, res: Response) {
   const user = await updateProfile(currentUser(req).id, updateProfileSchema.parse(req.body));
+  res.json({ user });
+}
+
+/** POST /me/rules-acceptance */
+export async function acceptRulesHandler(req: Request, res: Response) {
+  const user = await acceptRules(currentUser(req).id);
   res.json({ user });
 }
 

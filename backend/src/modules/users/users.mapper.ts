@@ -25,6 +25,7 @@ export function toUserDto(user: UserRow): UserDto {
     role: user.role,
     remindersEnabled: user.reminders_enabled,
     createdAt: user.created_at,
+    rulesAcceptedAt: user.rules_accepted_at,
   };
 }
 

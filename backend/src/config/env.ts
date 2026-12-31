@@ -24,6 +24,11 @@ const schema = z
     EMAIL_FROM_ADDRESS: optionalString,
     BREVO_API_KEY: optionalString,
     RESEND_API_KEY: optionalString,
+    // Where to send a note about each new sign-up (name, email, phone, time). Defaults to EMAIL_FROM_ADDRESS
+    NEW_MEMBER_ALERT_EMAIL: optionalString.pipe(z.email().optional()),
+    // The API's public address, for links and the logo in emails. Render sets RENDER_EXTERNAL_URL itself,
+    // so this is only needed elsewhere. Defaults to http://localhost:PORT
+    PUBLIC_URL: optionalString.pipe(z.url().optional()),
 
     // Shared secret the cron job sends in the X-Cron-Secret header to trigger reminders
     CRON_SECRET: optionalString.refine((v) => v === undefined || v.length >= 16, 'must be at least 16 characters'),
@@ -34,6 +39,13 @@ const schema = z
     YOUVERSION_APP_KEY: optionalString,
     // Which Bible version to show. 111 = NIV 2011 (needs the Biblica Fast-track licence accepted in the Platform portal)
     YOUVERSION_BIBLE_ID: z.coerce.number().int().positive().default(111),
+
+    // Apps report their version in the X-App-Version header. Versions below this must update before they can be used
+    // (the app shows an "Update required" screen). Leave empty to allow every version that reports one
+    MIN_APP_VERSION: optionalString.refine((v) => v === undefined || /^\d+\.\d+\.\d+$/.test(v), 'must look like 1.2.0'),
+    // From this date (Nigeria time, YYYY-MM-DD), apps too old to report a version are refused with a message telling
+    // the member to update. Leave empty to keep allowing them
+    BLOCK_OLD_APPS_FROM: optionalString.refine((v) => v === undefined || /^\d{4}-\d{2}-\d{2}$/.test(v), 'must look like 2027-01-07'),
 
     // Account for app-store reviewers, who can't read our emails: signing in with this email sends no email,
     // and the fixed code below always works. Set both or neither.
@@ -75,4 +87,12 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  NEW_MEMBER_ALERT_EMAIL: parsed.data.NEW_MEMBER_ALERT_EMAIL ?? parsed.data.EMAIL_FROM_ADDRESS,
+  PUBLIC_URL: (
+    parsed.data.PUBLIC_URL ??
+    process.env.RENDER_EXTERNAL_URL ??
+    `http://localhost:${parsed.data.PORT}`
+  ).replace(/\/+$/, ''),
+};
