@@ -24,6 +24,9 @@ const schema = z
     EMAIL_FROM_ADDRESS: optionalString,
     BREVO_API_KEY: optionalString,
     RESEND_API_KEY: optionalString,
+    // The API's public address, for links and the logo in emails. Render sets RENDER_EXTERNAL_URL itself,
+    // so this is only needed elsewhere. Defaults to http://localhost:PORT
+    PUBLIC_URL: optionalString.pipe(z.url().optional()),
 
     // Shared secret the cron job sends in the X-Cron-Secret header to trigger reminders
     CRON_SECRET: optionalString.refine((v) => v === undefined || v.length >= 16, 'must be at least 16 characters'),
@@ -75,4 +78,11 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  PUBLIC_URL: (
+    parsed.data.PUBLIC_URL ??
+    process.env.RENDER_EXTERNAL_URL ??
+    `http://localhost:${parsed.data.PORT}`
+  ).replace(/\/+$/, ''),
+};

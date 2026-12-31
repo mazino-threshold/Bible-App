@@ -38,7 +38,8 @@ describe('app review account', () => {
       body: { name: 'Other Member', email: OTHER_EMAIL, phone: '08030000001', acceptedRules: true },
     });
     assert.equal(reg.status, 201);
-    assert.equal(emailSubjectsTo(OTHER_EMAIL).length, 1);
+    // The login code, then the welcome email
+    assert.equal(emailSubjectsTo(OTHER_EMAIL).length, 2);
     const fixed = lastLoginCode() === '246810' ? '135790' : '246810';
     const r = await api.request('POST', '/auth/verify-code', { body: { email: OTHER_EMAIL, code: fixed } });
     assert.equal(r.status, 400);

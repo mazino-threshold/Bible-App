@@ -2,6 +2,7 @@ import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import path from 'node:path';
 import { docsRouter } from './docs/docs.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { checkInsRouter } from './modules/checkins/checkins.routes';
@@ -25,6 +26,9 @@ app.set('trust proxy', 1);
 // Docs go before helmet: its strict security headers stop Swagger UI's "Try it out" working on http://localhost.
 // They also go before the request logger, so loading Swagger's files doesn't flood the logs.
 app.use('/docs', docsRouter);
+
+// Images for emails (the logo). Before helmet, whose Cross-Origin-Resource-Policy would stop webmail showing them
+app.use('/public', express.static(path.join(__dirname, '..', 'public'), { maxAge: '30d', index: false }));
 
 app.use(requestLogger);
 app.use(helmet());

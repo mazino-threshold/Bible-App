@@ -25,6 +25,8 @@ COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
 # The built-in list of disposable email domains, read at runtime
 COPY data ./data
+# The logo for emails, served at /public
+COPY public ./public
 
 # Run as the image's non-root user
 USER node

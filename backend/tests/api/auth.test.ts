@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { db } from '../../src/db/pool';
 import { makeAdmin } from '../../src/modules/users/commands/make-admin.command';
-import { deleteTestData, lastLoginCode, pool, startApi, type TestApi } from '../helpers/harness';
+import { deleteTestData, emailSubjectsTo, lastLoginCode, pool, startApi, type TestApi } from '../helpers/harness';
 
 const P = 'test.auth.';
 const EMAIL = `${P}Ada@Example.com`;
@@ -50,6 +50,13 @@ describe('auth and profile', () => {
     assert.equal(r.status, 201);
     firstCode = lastLoginCode();
     assert.match(firstCode, /^\d{6}$/);
+  });
+
+  it('sends the welcome email after the code', () => {
+    const subjects = emailSubjectsTo(EMAIL.toLowerCase());
+    assert.equal(subjects.length, 2);
+    assert.match(subjects[0]!, /code/);
+    assert.equal(subjects[1], 'Welcome to the Brethren Bible Reading Club');
   });
 
   it('records when the rules of engagement were accepted', async () => {
