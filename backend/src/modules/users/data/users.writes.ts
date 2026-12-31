@@ -41,6 +41,15 @@ export async function updateUser(
   return rows[0];
 }
 
+/** Records the Rules of Engagement as accepted now, keeping the first time if already accepted. */
+export async function markRulesAccepted(id: string): Promise<UserRow | undefined> {
+  const { rows } = await db.query<UserRow>(
+    `UPDATE users SET rules_accepted_at = COALESCE(rules_accepted_at, now()) WHERE id = $1 RETURNING ${userColumns()}`,
+    [id],
+  );
+  return rows[0];
+}
+
 /** Expects a lowercased email. Returns the updated user, or undefined if no one has that email. */
 export async function setUserRoleByEmail(email: string, role: Role): Promise<UserRow | undefined> {
   const { rows } = await db.query<UserRow>(

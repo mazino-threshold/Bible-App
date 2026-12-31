@@ -26,6 +26,8 @@ export interface UserDto {
   role: Role;
   remindersEnabled: boolean;
   createdAt: Date;
+  /** When they accepted the BBRC Rules of Engagement. null for members who joined before the rules: the app asks them. */
+  rulesAcceptedAt: Date | null;
 }
 
 export type DeletionRequestedBy = 'user' | 'admin';

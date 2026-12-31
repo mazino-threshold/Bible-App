@@ -15,6 +15,7 @@ import { remindersRouter } from './modules/reminders/reminders.routes';
 import { adminReportsRouter } from './modules/reports/reports.routes';
 import { adminScheduleRouter, scheduleRouter } from './modules/schedule/schedule.routes';
 import { adminDeletedUsersRouter, adminUsersRouter, meRouter } from './modules/users/users.routes';
+import { requireSupportedApp } from './shared/app-version';
 import { errorHandler, notFound } from './shared/errors';
 import { requestLogger } from './shared/request-logger';
 
@@ -36,6 +37,8 @@ app.use(cors());
 // Gzip responses: Bible chapters are mostly HTML and shrink a lot, which matters on slow mobile data
 app.use(compression());
 app.use(express.json());
+// Old app installs are told to update (see MIN_APP_VERSION and BLOCK_OLD_APPS_FROM)
+app.use(requireSupportedApp);
 
 app.use('/health', healthRouter);
 app.use('/auth', authRouter);
